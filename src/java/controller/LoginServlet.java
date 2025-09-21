@@ -20,7 +20,7 @@ public class LoginServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         String action = req.getParameter("action");
 
-        // Logout
+        // Xử lý logout
         if ("logout".equals(action)) {
             HttpSession session = req.getSession(false);
             if (session != null) session.invalidate();
@@ -28,13 +28,19 @@ public class LoginServlet extends HttpServlet {
             return;
         }
 
-        // Nếu đã login thì chuyển tới /users
+        // Nếu đã login → điều hướng theo role
         HttpSession session = req.getSession(false);
         if (session != null && session.getAttribute("loggedUser") != null) {
-            resp.sendRedirect(req.getContextPath() + "/users");
+            User user = (User) session.getAttribute("loggedUser");
+            if ("admin".equalsIgnoreCase(user.getRole())) {
+                resp.sendRedirect(req.getContextPath() + "/users");
+            } else {
+                resp.sendRedirect(req.getContextPath() + "/user-home.jsp");
+            }
             return;
         }
 
+        // Nếu chưa login thì hiển thị login.jsp
         req.getRequestDispatcher("login.jsp").forward(req, resp);
     }
 
@@ -45,12 +51,20 @@ public class LoginServlet extends HttpServlet {
         String usernameOrEmail = req.getParameter("usernameOrEmail");
         String password = req.getParameter("password");
 
-        User user = UserDao.checkLogin1(usernameOrEmail, password);
+        // Dùng userDao instance thay vì static
+        User user = userDao.checkLogin1(usernameOrEmail, password);
 
         if (user != null) {
             HttpSession session = req.getSession();
             session.setAttribute("loggedUser", user);
-            resp.sendRedirect(req.getContextPath() + "/users");
+            session.setMaxInactiveInterval(30 * 60); // timeout 30 phút
+
+            if ("admin".equalsIgnoreCase(user.getRole())) {
+                resp.sendRedirect(req.getContextPath() + "/users");
+            } else {
+                resp.sendRedirect(req.getContextPath() + "/user-home.jsp");
+            }
+
         } else {
             req.setAttribute("errorMessage", "Tên đăng nhập hoặc mật khẩu không đúng!");
             req.getRequestDispatcher("login.jsp").forward(req, resp);
